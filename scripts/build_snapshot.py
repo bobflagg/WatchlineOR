@@ -169,6 +169,22 @@ def main() -> None:
     lite.executemany(f"INSERT INTO dos(normname,{','.join(cols)}) VALUES(?,{','.join('?' * len(cols))})",
                      [[norm_name(r["currententityname"])] + [_plain(r[c]) for c in cols] for r in rows])
     print(f"  {'dos':<16}{len(rows):>9,} rows ({len(keys):,} names looked up)")
+    # The fingerprint also folds DOS process addresses into the shared-address check, so those need
+    # their citywide HPD footprint too (HPD addresses were covered above).
+    dos_addrs = sorted({(r["dosprocessaddress1"] or "").strip().upper() for r in rows} - {""})
+    n_before = lite.execute("SELECT count(*) FROM addr_footprint").fetchone()[0]
+    for r in pg.execute(
+            f"""SELECT {ADDR_EXPR} AS addr, count(DISTINCT g.bbl) AS n_buildings,
+                       count(DISTINCT upper(btrim(coalesce(c.firstname,'')||' '||coalesce(c.lastname,''))))
+                         FILTER (WHERE c.type = 'HeadOfficer'
+                                 AND btrim(coalesce(c.firstname,'')||coalesce(c.lastname,'')) <> '')
+                         AS n_head_officers
+                FROM hpd_contacts c JOIN {G} g ON g.registrationid = c.registrationid
+                WHERE {ADDR_EXPR} = ANY(%s) GROUP BY {ADDR_EXPR}""", (dos_addrs,)).fetchall():
+        lite.execute("INSERT OR IGNORE INTO addr_footprint VALUES(?,?,?)",
+                     (r["addr"], r["n_buildings"], r["n_head_officers"]))
+    n_after = lite.execute("SELECT count(*) FROM addr_footprint").fetchone()[0]
+    print(f"  {'addr_footprint':<16}{n_after - n_before:>9,} more rows (DOS process addresses)")
     lite.executemany("INSERT INTO meta VALUES(?,?)", [
         ("built", date.today().isoformat()), ("pairs", str(len(pairs))), ("bbls", str(len(bbls)))])
     lite.commit(); lite.execute("VACUUM"); lite.close()
