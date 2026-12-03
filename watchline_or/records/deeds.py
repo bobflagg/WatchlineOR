@@ -11,8 +11,6 @@ rows[0] is the current owner of record.
 """
 from __future__ import annotations
 
-from decimal import Decimal
-
 from watchline_or.config import ACRIS_DOC_URL
 from watchline_or.records.db import marks
 
@@ -41,7 +39,6 @@ def deeds(conn, bbls: list[str]) -> dict[str, list[dict]]:
         pt = parties.get(r["documentid"], {})
         r["grantors"] = sorted(pt.get(1, ())) or None
         r["grantees"] = sorted(pt.get(2, ())) or None
-        r["docamount"] = Decimal(r["docamount"]) if r["docamount"] is not None else None   # stored as text
         r["source_url"] = ACRIS_DOC_URL.format(documentid=r["documentid"])
         out.setdefault(r["bbl"], []).append(r)
     return out

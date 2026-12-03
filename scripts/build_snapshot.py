@@ -39,9 +39,10 @@ AGENT_EXPR = ("upper(btrim(coalesce(c.corporationname, "
 DDL = """
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE pluto(bbl TEXT PRIMARY KEY, address TEXT, borough TEXT, bldgclass TEXT, unitsres INTEGER,
-                   unitstotal INTEGER, yearbuilt INTEGER, numfloors REAL, ownername TEXT, zipcode TEXT);
+                   unitstotal INTEGER, yearbuilt INTEGER, numfloors TEXT,  -- numeric in Postgres; kept as text, read as Decimal
+                    ownername TEXT, zipcode TEXT);
 CREATE TABLE coop(bbl TEXT PRIMARY KEY, any_coop_condo INTEGER, modal_description TEXT);
-CREATE TABLE deeds(bbl TEXT, documentid TEXT, doctype TEXT, date TEXT, docamount TEXT, n_parcels INTEGER);
+CREATE TABLE deeds(bbl TEXT, documentid TEXT, doctype TEXT, date TEXT, docamount INTEGER, n_parcels INTEGER);
 CREATE INDEX deeds_bbl ON deeds(bbl);
 CREATE TABLE deed_parties(documentid TEXT, partytype INTEGER, name TEXT);
 CREATE INDEX deed_parties_doc ON deed_parties(documentid);

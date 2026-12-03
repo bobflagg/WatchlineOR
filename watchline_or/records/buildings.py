@@ -6,6 +6,8 @@ fact, neutrally — we do not act on it. (Precomputed into the snapshot's `coop`
 """
 from __future__ import annotations
 
+from decimal import Decimal
+
 from watchline_or.records.db import marks
 
 
@@ -18,6 +20,8 @@ def buildings(conn, bbls: list[str]) -> dict[str, dict]:
     for r in conn.execute(
             "SELECT bbl, address, borough, bldgclass, unitsres, unitstotal, yearbuilt, numfloors, "
             f"ownername, zipcode FROM pluto WHERE bbl IN ({marks(len(bbls))})", bbls).fetchall():
+        if r["numfloors"] is not None:
+            r["numfloors"] = Decimal(r["numfloors"])   # stored as text; numeric in Postgres
         out[r["bbl"]] = r
     for r in conn.execute(
             f"SELECT bbl, any_coop_condo, modal_description FROM coop WHERE bbl IN ({marks(len(bbls))})",
