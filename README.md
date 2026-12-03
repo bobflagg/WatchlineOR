@@ -20,7 +20,7 @@ Everything needed ships in `snapshot/` — no database or credentials.
 ```bash
 uv sync
 scripts/serve.sh                 # http://127.0.0.1:8000/?annotator=<your-id>
-scripts/serve.sh P0012           # open one pair directly
+scripts/serve.sh P0025           # open one pair directly
 uv run python scripts/export_annotations.py > annotations_<your-id>.jsonl   # hand this back
 ```
 
