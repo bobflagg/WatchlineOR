@@ -10,6 +10,9 @@ The tool shows records, never conclusions: no suggested label, no score, and the
 of which pipeline produced a pair. A `SAME` that rests on a lone deed must pass three checks (entity
 identity, successor reality, restructuring-not-sale) or it is recorded as `INDETERMINATE`.
 
+New reviewers should read the [reviewer guide](https://claude.ai/artifact/WD6E4wrJFTEqeqotTxr5cn)
+(also linked from the tool's header).
+
 ## Run (reviewers)
 
 Everything needed ships in `snapshot/` — no database or credentials.
@@ -32,6 +35,10 @@ uv run --extra build python scripts/build_snapshot.py path/to/review_queue.jsonl
 cd ../owner-review && uv run python ../WatchlineOR/scripts/check_parity.py          # snapshot == Postgres
 uv run --extra dev pytest
 ```
+
+`snapshot/records.sqlite` is a committed build artifact (about 8 MB, public records only); rebuild it
+whenever the queue changes. The snapshot dossier was checked against the Postgres original on all 512
+current pairs (identical, modulo list order and NULL party names).
 
 The queue format is `{"pair_id", "a": {"ref","name","bbls"}, "b": {...}}`; `queue.py` rejects any
 line carrying a stratum, signal, pipeline decision, or label.

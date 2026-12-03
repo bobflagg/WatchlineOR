@@ -23,5 +23,5 @@ STORE_PATH = os.environ.get("OWNER_REVIEW_STORE", str(ROOT / "data" / "annotatio
 # ACRIS public document viewer — deep link so annotators verify assembled deeds against source.
 ACRIS_DOC_URL = "https://a836-acris.nyc.gov/DS/DocumentSearch/DocumentDetail?doc_id={documentid}"
 
-# Optional reviewer guide linked from the tool header (hidden when unset).
-TRAINING_URL = os.environ.get("TRAINING_URL", "")
+# Reviewer guide linked from the tool header (set TRAINING_URL="" to hide it).
+TRAINING_URL = os.environ.get("TRAINING_URL", "https://claude.ai/artifact/WD6E4wrJFTEqeqotTxr5cn")
