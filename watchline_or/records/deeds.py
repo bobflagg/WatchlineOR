@@ -34,8 +34,9 @@ def deeds(conn, bbls: list[str]) -> dict[str, list[dict]]:
         for p in conn.execute(
                 "SELECT documentid, partytype, name FROM deed_parties "
                 f"WHERE documentid IN ({marks(len(chunk))})", chunk).fetchall():
-            parties.setdefault(p["documentid"], {1: set(), 2: set()}).setdefault(
-                p["partytype"], set()).add(p["name"])
+            if p["name"] is not None:   # a NULL party name carries no information
+                parties.setdefault(p["documentid"], {1: set(), 2: set()}).setdefault(
+                    p["partytype"], set()).add(p["name"])
     for r in rows:
         pt = parties.get(r["documentid"], {})
         r["grantors"] = sorted(pt.get(1, ())) or None

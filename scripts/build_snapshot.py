@@ -116,7 +116,7 @@ def main() -> None:
     docs = sorted({r[1] for r in deed_rows})
     copy(pg, lite, "deed_parties", ["documentid", "partytype", "name"],
          "SELECT DISTINCT documentid, partytype, name FROM real_property_parties "
-         "WHERE documentid = ANY(%s) AND partytype IN (1, 2)", (docs,))
+         "WHERE documentid = ANY(%s) AND partytype IN (1, 2) AND name IS NOT NULL", (docs,))
     copy(pg, lite, "hpd_contacts",
          ["bbl", "type", "contactdescription", "corporationname", "firstname", "lastname",
           "businesshousenumber", "businessstreetname", "businessapartment", "businesscity",
