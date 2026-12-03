@@ -19,9 +19,30 @@ from watchline_or.records import dossier as new_d, db as new_db   # noqa: E402
 from watchline_or.review.queue import load_queue                    # noqa: E402
 
 
+def _canon(x, key=None):
+    """Make the comparison order- and NULL-insensitive where the ORIGINAL is itself unordered:
+      * HPD contacts per building: ordered only by (bbl, type), so ties come back in arbitrary order;
+      * party-name lists (grantors / grantees): Postgres collation vs Python byte order, and the
+        original keeps NULL names as None entries (the snapshot drops them — they carry no information).
+    Everything else (e.g. the newest-first deed chain) keeps its order and is compared strictly."""
+    if isinstance(x, dict):
+        return {k: _canon(v, k) for k, v in x.items()}
+    if isinstance(x, list):
+        if key in ("grantors", "grantees"):
+            return sorted(v for v in x if v is not None)
+        items = [_canon(v) for v in x]
+        return sorted(items, key=lambda v: json.dumps(v, sort_keys=True)) if key == "__hpd_rows" else items
+    return x
+
+
 def norm(x):
-    """JSON-roundtrip (dates/Decimals -> str) and treat ''/None alike; list order preserved."""
-    return json.loads(json.dumps(x, default=str, sort_keys=True))
+    """JSON-roundtrip (dates/Decimals -> str), then canonicalize (see _canon)."""
+    x = json.loads(json.dumps(x, default=str, sort_keys=True))
+    for side in ("a", "b"):
+        h = x.get(side, {}).get("hpd")
+        if isinstance(h, dict):
+            x[side]["hpd"] = {b: _canon(rows, "__hpd_rows") for b, rows in h.items()}
+    return _canon(x)
 
 
 def diff(a, b, path=""):
