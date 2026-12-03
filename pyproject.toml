@@ -14,7 +14,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.27"]
 # Only the maintainer needs these: building the snapshot reads the records Postgres.
-build = ["psycopg[binary]>=3.1"]
+build = ["psycopg[binary]>=3.1", "python-dotenv>=1.0"]
 
 [build-system]
 requires = ["hatchling"]

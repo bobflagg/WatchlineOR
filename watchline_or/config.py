@@ -6,6 +6,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+try:   # optional: a local .env (TRAINING_URL, paths) — python-dotenv ships with the `build` extra
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env")
+except ImportError:
+    pass
+
 # Self-contained, read-only snapshot of the public records for the pairs in the queue
 # (built once by scripts/build_snapshot.py; shipped with the repo).
 SNAPSHOT_PATH = os.environ.get("WATCHLINE_SNAPSHOT", str(ROOT / "snapshot" / "records.sqlite"))

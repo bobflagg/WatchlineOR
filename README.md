@@ -27,7 +27,7 @@ pair+annotator is exported). Schemas: `watchline_or/schema/`.
 ## Maintainers
 
 ```bash
-export RECORDS_DSN=postgresql://user:pw@localhost:5432/watchline
+# .env at the repo root (gitignored): RECORDS_DSN=postgresql://user:pw@localhost:5432/watchline
 uv run --extra build python scripts/build_snapshot.py path/to/review_queue.jsonl   # -> snapshot/
 cd ../owner-review && uv run python ../WatchlineOR/scripts/check_parity.py          # snapshot == Postgres
 uv run --extra dev pytest

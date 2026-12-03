@@ -5,9 +5,8 @@ Reads the BBLs named in the queue from the records Postgres and writes:
   snapshot/records.sqlite        — only the public records those buildings need
   snapshot/review_queue.jsonl    — the (blinding-validated) queue, copied alongside
 
-Usage (needs psycopg:  uv run --extra build python scripts/build_snapshot.py ...):
-  RECORDS_DSN=postgresql://user:pw@localhost:5432/watchline \
-    uv run --extra build python scripts/build_snapshot.py path/to/review_queue.jsonl
+Usage (RECORDS_DSN / PLUTO_TABLE are read from .env at the repo root, or the environment):
+  uv run --extra build python scripts/build_snapshot.py path/to/review_queue.jsonl
 """
 from __future__ import annotations
 
@@ -21,6 +20,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(ROOT / ".env")   # RECORDS_DSN, PLUTO_TABLE
 
 from watchline_or.records import buildings as B, deeds as D, hpd as H, dossier as DOSSIER  # noqa: E402
 from watchline_or.records.db import norm_name  # noqa: E402
