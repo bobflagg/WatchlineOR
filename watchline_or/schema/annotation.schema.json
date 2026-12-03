@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "annotation line (one (pair, annotator) judgment)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pair_id", "annotator_id", "label", "evidence_tiers", "ts"],
+  "properties": {
+    "pair_id": {"type": "string"},
+    "annotator_id": {"type": "string"},
+    "label": {"enum": ["SAME", "DIFFERENT", "INDETERMINATE"],
+              "description": "effective label AFTER the hard gate (a gated deed-only SAME is stored as INDETERMINATE)"},
+    "evidence_tiers": {"type": "array", "items": {"enum": ["T1", "T2", "T3", "T4"]},
+                       "description": "tier(s) the call rests on; drives C1/C2 classing at scoring"},
+    "c2_checks": {"type": ["object", "null"], "additionalProperties": false,
+      "properties": {
+        "entity_identity": {"type": "boolean"},
+        "successor_reality": {"type": "boolean"},
+        "restructuring_not_sale": {"type": "boolean"}
+      },
+      "description": "present for SAME; all three true required when the call rests on a lone deed"},
+    "severe": {"type": ["boolean", "null"],
+      "description": "on a DIFFERENT call: conflating these two would be a consequential error (e.g. one party's large footprint mis-attributed). Drives the scorer's severe-false-merge veto; null/absent on non-DIFFERENT calls"},
+    "rationale": {"type": "string"},
+    "duration_ms": {"type": "integer", "minimum": 0},
+    "ts": {"type": "string", "format": "date-time"}
+  }
+}

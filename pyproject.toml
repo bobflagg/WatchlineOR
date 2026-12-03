@@ -1,7 +1,24 @@
 [project]
-name = "watchlineor"
+name = "watchline-or"
 version = "0.1.0"
-description = "Add your description here"
+description = "Blind pairwise annotation of NYC landlord pairs against a records dossier (ACRIS / DOS / HPD) — an evaluation-set builder for Watchline's portfolio construction pipeline."
 readme = "README.md"
-requires-python = ">=3.13"
-dependencies = []
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.30",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+# Only the maintainer needs these: building the snapshot reads the records Postgres.
+build = ["psycopg[binary]>=3.1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["watchline_or"]

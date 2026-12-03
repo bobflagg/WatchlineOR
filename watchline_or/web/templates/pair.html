@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watchline OR · {{ d.pair_id }}</title>
+<style>
+  :root { --ink:#1a2129; --soft:#5b6570; --line:#d9ddd6; --paper:#f6f7f4; --panel:#fff; --flag:#b23a2e; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:var(--paper);
+         display:flex; flex-direction:column; height:100vh; overflow:hidden; }
+  header { flex:0 0 auto; display:flex; justify-content:space-between; align-items:baseline; padding:10px 18px; border-bottom:2px solid var(--ink); background:var(--panel); }
+  header .id { font-family:ui-monospace,monospace; font-weight:600; }
+  header .right { display:flex; align-items:baseline; gap:18px; }
+  header .prog { color:var(--soft); }
+  header .help { color:var(--flag); text-decoration:none; font-weight:600; font-size:.9rem; white-space:nowrap; }
+  header .help:hover { text-decoration:underline; }
+  .cols { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:16px; padding:16px; overflow:hidden; }
+  .entity { background:var(--panel); border:1px solid var(--line); padding:14px; overflow-y:auto; min-height:0; }
+  .entity h2 { margin:0 0 2px; font-size:1.05rem; }
+  .entity .ref { font-family:ui-monospace,monospace; color:var(--soft); font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; }
+  h3 { font-size:.72rem; text-transform:uppercase; letter-spacing:.09em; color:var(--soft); margin:16px 0 6px; border-bottom:1px solid var(--line); padding-bottom:3px; }
+  table { width:100%; border-collapse:collapse; font-size:.82rem; }
+  td,th { text-align:left; padding:3px 6px; vertical-align:top; border-bottom:1px solid var(--line); }
+  th { color:var(--soft); font-weight:600; }
+  .bldg { padding:6px 0; border-bottom:1px solid var(--line); }
+  .bldg b { font-size:.9rem; }
+  .flag { color:#fff; background:var(--flag); font-size:.68rem; padding:1px 6px; border-radius:3px; margin-left:6px; }
+  a { color:#2a6; }
+  .mono { font-family:ui-monospace,monospace; }
+  .cls[title] { border-bottom:1px dotted var(--soft); cursor:help; }
+  .empty { color:var(--soft); font-style:italic; }
+  /* Neutral owner-fingerprint overlay: an index into the records, not a verdict. */
+  .ov { flex:0 0 auto; background:#eef1ec; border-bottom:1px solid var(--line); padding:6px 18px; font-size:.82rem; max-height:24vh; overflow-y:auto; }
+  .ov b { text-transform:uppercase; letter-spacing:.07em; font-size:.72rem; color:var(--soft); margin-right:8px; }
+  .ov .none { color:var(--soft); font-style:italic; }
+  .fp { margin:2px 0 4px; font-size:.8rem; }
+  .fp .lab { color:var(--soft); }
+  .fp .n { color:var(--soft); font-size:.72rem; }
+  .chip { display:inline-block; background:#eef1ec; border:1px solid var(--line); border-radius:3px; padding:0 6px; margin:1px 3px 1px 0; }
+  .chip.inst { color:var(--soft); background:#f3f2ee; }
+  .inst-tag { color:var(--soft); font-size:.68rem; font-style:italic; }
+  .warn { color:#9a3b12; font-size:.68rem; font-style:italic; }
+  .summary { background:#fbfcfa; border:1px dashed var(--line); padding:8px 10px; margin-bottom:6px; max-height:34vh; overflow-y:auto; }
+  form { flex:0 0 auto; background:var(--panel); border-top:2px solid var(--ink); padding:12px 18px; }
+  form fieldset { border:1px solid var(--line); margin:0 0 8px; padding:6px 10px; }
+  form legend { color:var(--soft); font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; }
+  .row { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; }
+  textarea { width:100%; min-height:38px; font:inherit; }
+  button { font-size:1rem; padding:8px 22px; background:var(--ink); color:#fff; border:0; cursor:pointer; }
+  .hint { color:var(--soft); font-size:.78rem; }
+</style>
+</head>
+<body>
+<header>
+  <span class="id">{{ d.pair_id }}</span>
+  <span class="right">
+    <span class="prog">reviewer <b>{{ annotator }}</b> · {{ done }} / {{ total }} done</span>
+    {% if training_url %}<a class="help" href="{{ training_url }}" target="_blank" rel="noopener">Training guide ↗</a>{% endif %}
+  </span>
+</header>
+
+{% macro fprow(label, items) %}
+  <div class="fp"><span class="lab">{{ label }}:</span>
+    {% for it in items %}<span class="chip{% if it.institutional %} inst{% endif %}">{{ it.name }} <span class="n">×{{ it.n }}</span>{% if it.institutional %} <span class="inst-tag">{{ it.institutional }}</span>{% endif %}</span>{% else %}<span class="empty">—</span>{% endfor %}
+  </div>
+{% endmacro %}
+
+{# Per-side owner/principal facts for one shared name: its roles, and — when it is the current owner of
+   record — the deed (date, amount) that makes it current, so currency is legible without a DB dig. A
+   "PLUTO only" caveat marks a recorded-owner claim the deed record does not confirm. #}
+{% macro owner_side_tag(letter, roles, deed, pluto_only) %}
+{%- if roles -%}
+<span class="inst-tag">{{ letter }}: {{ roles | join(', ') }}{% if deed %} · current {{ deed.date }}{% if deed.docamount is not none %} ${{ '{:,}'.format(deed.docamount|int) }}{% endif %}{% endif %}</span>{% if pluto_only %} <span class="warn">{{ letter }}: PLUTO only — not confirmed by deed</span>{% endif %}
+{%- endif -%}
+{% endmacro %}
+
+{% macro entity(e) %}
+  <div class="entity">
+    <div class="ref">Entity {{ e.ref }}</div>
+    <h2>{{ e.name }}</h2>
+
+    <h3>Owner fingerprint <span class="hint">({{ e.fingerprint.n_buildings }} buildings — deduped index, not a verdict)</span></h3>
+    <div class="summary">
+      {{ fprow('Owner of record (latest deed)', e.fingerprint.owners_of_record) }}
+      {{ fprow('PLUTO owner', e.fingerprint.pluto_owners) }}
+      {{ fprow('HPD principal', e.fingerprint.hpd_principals) }}
+      <div class="fp"><span class="lab">Business address:</span>
+        {% for a in e.fingerprint.biz_addresses %}<span class="chip">{{ a.addr }} <span class="n">×{{ a.n }}</span></span>{% else %}<span class="empty">—</span>{% endfor %}
+      </div>
+    </div>
+
+    {% set shown = e.bbls[:_BLDG_CAP] %}
+    {% set truncated = e.bbls | length - shown | length %}
+    <h3>Buildings{% if truncated %} <span class="hint">(showing {{ shown|length }} of {{ e.bbls|length }} — the fingerprint above covers all)</span>{% endif %}</h3>
+    {% for bbl in shown %}
+      {% set b = e.buildings.get(bbl, {}) %}
+      <div class="bldg">
+        <b>{{ b.address or bbl }}</b> <span class="mono">{{ bbl }}</span>
+        {% if b.coop_condo %}<span class="flag">CO-OP / CONDO</span>{% endif %}
+        <div class="hint">
+          class <span class="cls"{% if b.bldgclass | bldgclass_desc %} title="{{ b.bldgclass | bldgclass_desc }}"{% endif %}>{{ b.bldgclass or '?' }}</span> · {{ b.unitsres or '?' }} res units · built {{ b.yearbuilt or '?' }}
+          · PLUTO owner: {{ b.ownername or '—' }}
+        </div>
+      </div>
+    {% endfor %}
+    {% if truncated %}<div class="hint">+{{ truncated }} more building(s) not shown — all are summarized in the Owner fingerprint above.</div>{% endif %}
+
+    <h3>Deed chain (ACRIS — newest first)</h3>
+    {% for bbl in shown %}
+      {% set rows = e.deeds.get(bbl, []) %}
+      <div class="hint mono">{{ bbl }}</div>
+      {% if rows %}
+      <table>
+        <tr><th>date</th><th>doctype</th><th>grantor →</th><th>→ grantee</th><th>$</th><th></th></tr>
+        {% for r in rows[:_DEED_CAP] %}
+        <tr>
+          <td class="mono">{{ r.date }}{% if loop.first %} <span class="inst-tag">latest</span>{% endif %}</td>
+          <td>{{ r.doctype }}</td>
+          <td>{{ (r.grantors or []) | join('; ') }}</td>
+          <td>{{ (r.grantees or []) | join('; ') }}</td>
+          <td class="mono">{{ '{:,}'.format(r.docamount) if r.docamount else '' }}</td>
+          <td><a href="{{ r.source_url }}" target="_blank" rel="noopener">ACRIS</a></td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% if rows | length > _DEED_CAP %}<div class="hint">+{{ rows | length - _DEED_CAP }} older deed(s) — see ACRIS (the fingerprint & shared-deed lines above use the full chain)</div>{% endif %}
+      {% else %}<div class="empty">no deeds</div>{% endif %}
+    {% endfor %}
+
+    <h3>HPD registration contacts</h3>
+    {% for bbl in shown %}
+      {% for c in e.hpd.get(bbl, []) %}
+        <div class="hint">{{ c.type }}: {{ c.corporationname or (c.firstname ~ ' ' ~ c.lastname) }}
+          — {{ c.businesshousenumber }} {{ c.businessstreetname }} {{ c.businessapartment }},
+          {{ c.businesscity }} ({{ c.contactdescription }})</div>
+      {% else %}<div class="empty">no HPD contacts for {{ bbl }}</div>{% endfor %}
+    {% endfor %}
+    {% if truncated %}<div class="hint">+{{ truncated }} more building(s)' contacts not shown — see the fingerprint above.</div>{% endif %}
+
+    <h3>NYS DOS filings <span class="hint">(active-only; ceoname sparse — supporting evidence; loaded separately)</span></h3>
+    <div class="dos-slot" data-ref="{{ e.ref }}"><span class="hint">loading DOS filings…</span></div>
+  </div>
+{% endmacro %}
+
+<div class="ov">
+  <div class="hint">owner / officer roles → same-owner evidence · managing agent → management (points different) · read every line with the per-side shares · <b>current &lt;date&gt;</b> = the deed backing an owner-of-record claim · <span class="warn">PLUTO only</span> = recorded owner the deed record does not confirm</div>
+  <div>
+    <b>Shared owner / principal</b>
+    {% for s in d.overlap.shared_names %}<span class="chip{% if s.financier %} inst{% endif %}">{{ s.name }}{% if s.name_match == 'fuzzy' %} <span class="inst-tag">≈ {{ s.b_name }} (fuzzy — verify same person)</span>{% endif %}{% if s.own_building_addresses %} <span class="inst-tag">per-building address — mismatch expected</span>{% endif %} <span class="n">A:{{ s.a_share }}/{{ s.a_total }} ↔ B:{{ s.b_share }}/{{ s.b_total }}</span> {{ owner_side_tag('A', s.a_roles, s.a_owner_deed, s.a_pluto_only) }} {{ owner_side_tag('B', s.b_roles, s.b_owner_deed, s.b_pluto_only) }}{% if s.financier %} <span class="inst-tag">{{ s.institutional }} — discount</span>{% elif s.institutional %} <span class="inst-tag">{{ s.institutional }}</span>{% endif %}</span>{% else %}<span class="none">none</span>{% endfor %}
+  </div>
+  <div>
+    <b>Shared managing agent</b>
+    {% for s in d.overlap.shared_agents %}<span class="chip inst">{{ s.name }} <span class="n">A:{{ s.a_share }}/{{ s.a_total }} ↔ B:{{ s.b_share }}/{{ s.b_total }}{% if s.n_buildings %} · {{ s.n_buildings }} bldgs citywide{% endif %}</span> <span class="inst-tag">management — not ownership</span></span>{% else %}<span class="none">none</span>{% endfor %}
+  </div>
+  <div>
+    <b>Shared business address</b>
+    {% for a in d.overlap.shared_addresses %}<span class="chip{% if a.busy %} inst{% endif %}">{{ a.addr }}{% if a.n_buildings %} <span class="n">{{ a.n_buildings }} bldgs · {{ a.n_head_officers }} head officers</span>{% endif %}{% if a.busy %} <span class="inst-tag">busy office — management hub, discount</span>{% endif %}</span>{% else %}<span class="none">none</span>{% endfor %}
+    {% if d.overlap.shared_names and not d.overlap.substantive_names and not d.overlap.shared_addresses %}<span class="none">— shared names are financier / agency only</span>{% endif %}
+    {% if d.overlap.shared_addresses %}<span class="hint">— ownership evidence only if the owners above also match; a busy office links unrelated owners (read with the shares)</span>{% endif %}
+  </div>
+  <div>
+    <b>Shared conveyance deed</b>
+    {% if d.overlap.shared_deed_pairs %}<span class="chip">{{ d.overlap.substantive_deed_pairs|length }} substantive building-pair(s) of {{ d.overlap.shared_deed_pairs|length }}{% for p in d.overlap.substantive_deed_pairs %} · <span class="mono">{{ p.a_bbl }}↔{{ p.b_bbl }}</span> ×{{ p.deeds }}{% endfor %}</span>{% endif %}
+    {% for x in d.overlap.shared_deeds %}<span class="chip{% if x.financier or x.mega or x.bank or x.stale %} inst{% endif %}">{{ x.date }} · {{ (x.grantees or []) | join('; ') }}{% if x.docamount %} · ${{ '{:,}'.format(x.docamount|int) }}{% endif %} <span class="n">A:{{ x.a_bbls|length }}↔B:{{ x.b_bbls|length }}</span> <a href="{{ x.source_url }}" target="_blank" rel="noopener">ACRIS</a>{% if x.financier %} <span class="inst-tag">{{ x.institutional }} — discount</span>{% elif x.mega %} <span class="inst-tag">{{ x.n_parcels }} parcels — bulk, discount</span>{% elif x.bank %} <span class="inst-tag">bank/lender — discount</span>{% elif x.stale %} <span class="inst-tag">stale — buildings since re-deeded</span>{% else %}{% if x.institutional %} <span class="inst-tag">{{ x.institutional }}</span>{% endif %}{% if x.nominal %} <span class="inst-tag">$0 / nominal</span>{% endif %}{% endif %}</span>{% else %}<span class="none">none</span>{% endfor %}
+    {% if d.overlap.shared_deeds and not d.overlap.substantive_deeds %}<span class="none">— shared deeds are financier / bulk / bank / stale / in rem only</span>{% endif %}
+  </div>
+</div>
+
+<div class="cols">
+  {{ entity(d.a) }}
+  {{ entity(d.b) }}
+</div>
+
+<form method="post" action="/annotate" onsubmit="document.getElementById('dur').value = Date.now()-T0;">
+  <input type="hidden" name="pair_id" value="{{ d.pair_id }}">
+  <input type="hidden" name="annotator" value="{{ annotator }}">
+  <input type="hidden" name="duration_ms" id="dur" value="0">
+  <div class="row">
+    <fieldset><legend>Judgment</legend>
+      <label><input type="radio" name="label" value="SAME" required> Same owner</label>
+      <label><input type="radio" name="label" value="DIFFERENT"> Different</label>
+      <label><input type="radio" name="label" value="INDETERMINATE"> Indeterminate</label>
+    </fieldset>
+    <fieldset><legend>Evidence tier(s)</legend>
+      <label><input type="checkbox" name="evidence_tiers" value="T1"> T1 deed chain</label>
+      <label><input type="checkbox" name="evidence_tiers" value="T2"> T2 DOS principal</label>
+      <label><input type="checkbox" name="evidence_tiers" value="T3"> T3 HPD/other filing</label>
+      <label><input type="checkbox" name="evidence_tiers" value="T4"> T4 external</label>
+    </fieldset>
+    <fieldset><legend>Deed-only SAME — required checks (hard gate)</legend>
+      <label><input type="checkbox" name="entity_identity"> entity identity verified</label>
+      <label><input type="checkbox" name="successor_reality"> successor is single-purpose</label>
+      <label><input type="checkbox" name="restructuring_not_sale"> restructuring, not a sale</label>
+      <div class="hint">If SAME rests only on T1, all three are required or it is recorded as INDETERMINATE.</div>
+    </fieldset>
+    <fieldset id="severe-fs" disabled><legend>If different — severity</legend>
+      <label><input type="checkbox" name="severe"> conflating these would be a serious error</label>
+      <div class="hint">Check when treating these two as one owner would be consequential — e.g. one party's large footprint mis-attributed to another.</div>
+    </fieldset>
+  </div>
+  <div class="row">
+    <textarea name="rationale" placeholder="one-line rationale + the source(s) relied on" required></textarea>
+  </div>
+  <button type="submit">Submit &amp; next →</button>
+</form>
+
+<script>
+// Lazy-load the (expensive, supporting-only) DOS filings after the decision-relevant panel is on screen.
+fetch("/dos/{{ d.pair_id }}").then(r => r.json()).then(d => {
+  document.querySelectorAll(".dos-slot").forEach(s => {
+    const frag = d[s.getAttribute("data-ref")];
+    if (frag !== undefined) s.innerHTML = frag;
+  });
+}).catch(() => document.querySelectorAll(".dos-slot").forEach(
+  s => s.innerHTML = '<span class="empty">DOS load failed</span>'));
+
+const T0 = Date.now();
+// The severity flag applies only to a DIFFERENT call — enable it only then, and clear it otherwise.
+const severeFs = document.getElementById('severe-fs');
+for (const r of document.querySelectorAll('input[name="label"]')) {
+  r.addEventListener('change', () => {
+    const isDiff = document.querySelector('input[name="label"]:checked')?.value === 'DIFFERENT';
+    severeFs.disabled = !isDiff;
+    if (!isDiff) severeFs.querySelector('input[name="severe"]').checked = false;
+  });
+}
+</script>
+</body>
+</html>

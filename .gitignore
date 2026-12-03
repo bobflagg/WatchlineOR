@@ -1,20 +1,19 @@
-# Python-generated files
+# Python
 __pycache__/
 *.py[oc]
 build/
 dist/
 wheels/
 *.egg-info
-
-# Virtual environments
 .venv
+.pytest_cache/
 
-# Secrets, local data, OS cruft
+# Secrets and OS cruft
 .env
 .env.*
 !.env.example
-*.sqlite
-*.sqlite-journal
-data/
 .DS_Store
-.pytest_cache/
+
+# Per-annotator runtime data (annotations are handed back by export, never committed)
+data/
+*.zip

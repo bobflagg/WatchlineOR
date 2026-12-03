@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "review_queue line (one blinded pair)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pair_id", "a", "b"],
+  "properties": {
+    "pair_id": {"type": "string", "description": "opaque, stable, order-free id"},
+    "a": {"$ref": "#/$defs/entity"},
+    "b": {"$ref": "#/$defs/entity"}
+  },
+  "$defs": {
+    "entity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "name", "bbls"],
+      "properties": {
+        "ref": {"type": "string", "description": "neutral display label, e.g. A / B"},
+        "name": {"type": "string", "description": "entity display name (the thing being judged)"},
+        "bbls": {"type": "array", "items": {"type": "string"}, "minItems": 1,
+                 "description": "10-char BBLs; the tool derives all records from these"}
+      }
+    }
+  },
+  "$comment": "BLINDING: stratum, signal, watchline/wow decision, expected label, and anchor membership MUST NOT appear. queue.py rejects a line carrying any of them."
+}

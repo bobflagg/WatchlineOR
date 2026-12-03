@@ -1,0 +1,10 @@
+{# DOS filings fragment for one entity — rendered by the /dos lazy endpoint. `dos`: name -> [rows]. #}
+{% for name, recs in dos.items() %}
+  {% for r in recs %}
+    <div class="hint"><b>{{ r.currententityname }}</b> — CEO: {{ r.ceoname or '—' }};
+      process: {{ r.dosprocessname or '—' }}; agent: {{ r.registeredagentname or '—' }};
+      {{ r.dosprocessaddress1 }} {{ r.dosprocesscity }} · {{ r.entitytype }} · {{ r.county }}</div>
+  {% endfor %}
+{% else %}
+  <div class="empty">no active DOS filings matched</div>
+{% endfor %}
